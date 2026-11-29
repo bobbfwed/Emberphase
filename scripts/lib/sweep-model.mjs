@@ -12,9 +12,13 @@ export function loadSweepModel(file) {
   for(const name of ['progress','home','turn','settle']) expressions[name]=expression('sweep_'+name+'_source');
   for(const name of ['hour','minute','second']) expressions[name]=expression('sweep_'+name+'_hand');
   expressions.moon=expression('moon_disc_rotation');
-  // Cup frame index per moon; both read REFERENCE.moon_angle (the unswept carrier angle).
-  expressions.moonFrame1=expression('moon_frame_1_source');
-  expressions.moonFrame2=expression('moon_frame_2_source');
+  // Cup frame index per moon, from REFERENCE.moon_angle (the unswept carrier
+  // angle): the frame part of each cup Condition's "<frame> == k" expressions.
+  for(const n of [1,2]) {
+    const cup=xml.match(new RegExp('<Expression name="moon_'+n+'_cup_00">([^<]+) == 0</Expression>'));
+    if(!cup) throw new Error('Missing sweep expression: moon cup frame '+n);
+    expressions['moonFrame'+n]=decode(cup[1]);
+  }
   expressions.balance=expression('balance_oscillator');
   expressions.balanceSweep=expression('balance_sweep');
   expressions.battery=expression('battery_slider');
@@ -24,7 +28,7 @@ export function loadSweepModel(file) {
     expressions[metric]=decode(band.match(/target="endAngle" value="([^"]+)"/)[1]);
   }
   const defaults=Object.fromEntries([...xml.matchAll(/<Reference name="([^"]+)" source="[^"]+" defaultValue="([^"]+)"/g)].map(m=>['REFERENCE.'+m[1],Number(m[2])]));
-  const duration=expressions.progress.match(/\/\s*(\d+(?:\.\d+)?)\s*,\s*0\s*,\s*1\s*\)\s*$/);
+  const duration=expressions.progress.match(/\/\s*(\d+(?:\.\d+)?)\s*,\s*0\s*,\s*1\s*\)/);
   if(!duration) throw new Error('Sweep duration missing from progress expression');
   return {expressions,defaults,durationMs:Number(duration[1])};
 }
@@ -39,7 +43,9 @@ export function evaluateWff(expression,data) {
 }
 
 export function sweepFrame(model,elapsed,fixture,idle=false) {
-  const data={...model.defaults,...fixture,'REFERENCE.sweep_start':43200001,UTC_TIMESTAMP:43200000+elapsed};
+  // Slot 50 (the hub) publishes the tap's UTC-day timestamp; each sweep value
+  // is computed directly from it, the UTC time and the battery.
+  const data={...model.defaults,...fixture,'COMPLICATION.RANGED_VALUE_MIN':0,'COMPLICATION.RANGED_VALUE_MAX':86400000,'COMPLICATION.RANGED_VALUE_VALUE':43200001,UTC_TIMESTAMP:43200000+elapsed};
   if(!idle) for(const name of ['progress','home','turn','settle']) data['REFERENCE.sweep_'+name]=evaluateWff(model.expressions[name],data);
   data['REFERENCE.moon_angle']=evaluateWff(model.expressions.moon,data);
   const result={data};

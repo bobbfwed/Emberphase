@@ -53,14 +53,18 @@ dial and hands as before, whatever the option and signal.
 
 Implementation notes: the slot exports `REFERENCE.low_light_signal`. The option
 is read with native `ListConfiguration` branches, as the left inset is; the
-Auto and Always low-light branches each export a flag, and a small source
-group combines them into `REFERENCE.low_light` (1 or 0). Each hand set and
-overlay is toggled by an alpha transform on that reference. None of these
-sources is hidden in interactive mode. From 0.6.1 the glowing parts above the
-overlay sit in one group, `lowlight_glow`: the level line uses the indicator's
-own position expression (offset by its 10-unit bloom margin), and each track
-end turns by `REFERENCE.<track>_fill_end`, which each track renderer exports
-from the same expression that ends its fill.
+Auto and Always low-light branches each export a flag (`light_mode_auto`,
+`light_mode_forced`). Each hand set, cap and overlay is toggled by an alpha
+transform that evaluates the selection itself:
+`light_mode_forced == 1 || (light_mode_auto == 1 && low_light_signal == 1)`.
+From 0.6.2 there is no combined `low_light` Reference: a Reference derived from
+other References crashes Samsung's runtime (see
+[renderer constraint](data-sources.md#renderer-constraint-no-derived-references)).
+None of these sources is hidden in interactive mode. From 0.6.1 the glowing
+parts above the overlay sit in one group, `lowlight_glow`: the level line uses
+the indicator's own position expression (offset by its 10-unit bloom margin),
+and each track end turns by the same expression as that track's cut edge,
+which is the expression that ends its fill.
 
 ## Limits
 

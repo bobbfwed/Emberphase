@@ -4,6 +4,47 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Samsung's watch-face runtime 4.0.00.16 crashes (ConcurrentModificationException)
+// when delivering a pending Reference change makes another Reference change, which
+// happens while the face is ambient or paused. So:
+// R1: an element that exports a <Reference> may not read [REFERENCE.*] in its
+//     Transforms or attribute expressions;
+// R2: a <Reference> export may sit inside a Condition branch only if none of
+//     the enclosing Conditions' expressions reads [REFERENCE.*] (Conditions on
+//     complication fields or the battery switch outside the Reference flush).
+// Returns one message per violation.
+export function referenceRuleViolations(text) {
+  const nodes = [], stack = [{ tag: '#root', attrs: '', children: [] }];
+  for (const m of text.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(\/?)([A-Za-z]+)([^>]*?)(\/?)>|([^<]+)/g)) {
+    const top = stack[stack.length - 1];
+    if (m[5] !== undefined) { top.text = (top.text || '') + m[5]; continue; }
+    if (m[1]) { stack.pop(); continue; }
+    const node = { tag: m[2], attrs: m[3], children: [], parent: top };
+    top.children.push(node); nodes.push(node);
+    if (!m[4]) stack.push(node);
+  }
+  const reads = t => /\[REFERENCE\./.test(t || '');
+  const label = n => n.tag + (n.attrs.match(/\bname="([^"]+)"/) || [, ''])[1].replace(/^/, ' ');
+  const out = [];
+  for (const ref of nodes.filter(n => n.tag === 'Reference')) {
+    const name = ref.attrs.match(/\bname="([^"]+)"/)[1], host = ref.parent;
+    if (reads(host.attrs)) out.push(`R1 ${name}: attributes of ${label(host)} read a Reference`);
+    for (const t of host.children.filter(c => c.tag === 'Transform')) if (reads(t.attrs)) out.push(`R1 ${name}: Transform of ${label(host)} reads a Reference`);
+    for (let c = host, p = host.parent; p; c = p, p = p.parent) {
+      if (p.tag !== 'Condition' || !['Compare', 'Default'].includes(c.tag)) continue;
+      const exprs = (p.children.find(x => x.tag === 'Expressions') || { children: [] }).children;
+      for (const e of exprs) if (reads(e.text)) out.push(`R2 ${name}: inside a Condition whose expression ${(e.attrs.match(/name="([^"]+)"/) || [])[1]} reads a Reference`);
+    }
+  }
+  return out;
+}
+if (process.argv[2] === '--reference-rules') {
+  const violations = referenceRuleViolations(fs.readFileSync(process.argv[3], 'utf8'));
+  for (const v of violations) console.log(v);
+  console.log(violations.length ? `FAIL: ${violations.length} Reference rule violation(s) in ${process.argv[3]}` : `PASS: no Reference export depends on another Reference in ${process.argv[3]}`);
+  process.exit(violations.length ? 1 : 0);
+}
 const face = fs.readFileSync(path.join(root, 'watchface/src/main/res/raw/watchface.xml'), 'utf8');
 const manifest = fs.readFileSync(path.join(root, 'watchface/src/main/AndroidManifest.xml'), 'utf8');
 const stringsXml = fs.readFileSync(path.join(root, 'watchface/src/main/res/values/strings.xml'), 'utf8');
@@ -16,6 +57,11 @@ for (const match of face.matchAll(/\bdisplayName="([^"]+)"/g)) {
   assert.ok(label !== undefined, `Missing editor label ${match[1]}`);
   // Samsung formats schema labels even with Android formatted="false".
   assert.ok(!label.replace(/%%/g,'').includes('%'), `Unsafe percent format in static editor label ${match[1]}: ${label}`);
+}
+{
+  const violations = referenceRuleViolations(face);
+  assert.deepEqual(violations, [], 'Reference exports must not depend on other References (Samsung runtime crash):\n' + violations.join('\n'));
+  console.log(`PASS: Reference rules R1/R2 over ${[...face.matchAll(/<Reference /g)].length} exports (none derived from another Reference).`);
 }
 const compiled = new Map();
 const referenceDefaults=Object.fromEntries([...face.matchAll(/<Reference name="([^"]+)" source="([^"]+)" defaultValue="([^"]+)"/g)].map(m=>['REFERENCE.'+m[1],Number(m[3])]));
@@ -115,6 +161,11 @@ function element(tag,name) {
 }
 const transformOf=(xml,target)=>unescapeXml(xml.match(new RegExp('<Transform target="'+target+'" value="([^"]+)"'))[1]);
 const numberAttr=(tag,name)=>Number(tag.match(new RegExp('\\b'+name+'="([^"]+)"'))[1]);
+// The sweep values, exported in slot 50 from the hub's UTC-day timestamp, the
+// UTC time and the battery. sweepRefs(p) gives them p of the way through a sweep.
+const hubData=(value,elapsed,battery=73,extra={})=>({'COMPLICATION.RANGED_VALUE_MIN':0,'COMPLICATION.RANGED_VALUE_MAX':86400000,'COMPLICATION.RANGED_VALUE_VALUE':value,BATTERY_PERCENT:battery,UTC_TIMESTAMP:43200000+elapsed,...extra});
+const sweepRefsFrom=data=>Object.fromEntries(['progress','home','turn','settle'].map(k=>['REFERENCE.sweep_'+k,evaluate(transformOf(element('Group','sweep_'+k+'_source'),'angle'),data)]));
+const sweepRefs=p=>sweepRefsFrom(hubData(43200001,p*6000));
 
 // Moon window: sky, a 140x140 two-moon carrier and one phase cup per moon.
 assert.doesNotMatch(face,/moon_disc"|resource="moon_disc/,'moon_disc is replaced by moon_carrier');
@@ -128,18 +179,30 @@ const skyIndex=face.indexOf('<PartImage name="moon_sky" x="138" y="46" width="17
 assert.ok(skyIndex>=0 && skyIndex<face.indexOf('<Group name="moon_sweep"') && !moonSweep.includes('moon_sky'),'The sky is static and drawn before the carrier');
 assert.ok(face.indexOf('<Group name="moon_sweep"')>face.indexOf('<Group name="interactive_dial"') && face.indexOf('<Group name="moon_sweep"')<face.indexOf('<Group name="optional_balance"'),'The moon window stays inside the ambient-hidden interactive dial');
 assert.equal(face.split('[DAY_OF_YEAR]').length,moonPart.split('[DAY_OF_YEAR]').length,'The long moon expression is not repeated; other parts read REFERENCE.moon_angle');
-const frameExpressions=[1,2].map(n=>transformOf(element('Group','moon_frame_'+n+'_source'),'angle'));
+const cupFrames=[...Array(60).keys()].filter(k=>k!==30);
+// Each cup Compare is "<frame of moon n> == k", with the same frame text for all 59.
+const frameExpressions=[1,2].map(n=>{
+  const first=expressions.get('moon_'+n+'_cup_00');
+  assert.ok(first.endsWith(' == 0'));
+  const frame=first.slice(0,-' == 0'.length);
+  assert.match(frame,/\[REFERENCE\.moon_angle\]/);
+  assert.doesNotMatch(frame,/\[REFERENCE\.(?!moon_angle\])/,'Cup frames read only the base moon_angle');
+  for(const k of cupFrames) assert.equal(expressions.get('moon_'+n+'_cup_'+String(k).padStart(2,'0')),frame+' == '+k);
+  return frame;
+});
 const cupGroups=[1,2].map(n=>element('Group','moon_cups_'+n));
 assert.equal(transformOf(cupGroups[0],'angle'),'[REFERENCE.moon_angle]');
 assert.equal(transformOf(cupGroups[1],'angle'),'[REFERENCE.moon_angle] + 180');
-const cupFrames=[...Array(60).keys()].filter(k=>k!==30);
 for(const [index,group] of cupGroups.entries()) {
   assert.match(group,/^<Group name="moon_cups_\d" x="0" y="0" width="140" height="140" pivotX="0.5" pivotY="0.5">/);
   const images=[...group.matchAll(/<Compare expression="([^"]+)"><PartImage x="41" y="3" width="58" height="58"><Image resource="moon_cup_(\d\d)" \/><\/PartImage><\/Compare>/g)];
   assert.deepEqual(images.map(m=>Number(m[2])),cupFrames,'Each moon selects among cup frames 00..59 without 30');
-  for(const [,name,frame] of images) {
-    assert.equal(expressions.get(name),'[REFERENCE.moon_frame_'+(index+1)+'] == '+Number(frame));
-    for(const k of [...cupFrames,30]) assert.equal(evaluate(expressions.get(name),{['REFERENCE.moon_frame_'+(index+1)]:k}),k===Number(frame));
+  for(const [,name,frame] of images) assert.equal(name,'moon_'+(index+1)+'_cup_'+frame);
+  // Exactly the Compare for the computed frame is true (none for frame 30).
+  for(let angle=-90;angle<270;angle+=0.25) {
+    const k=evaluate(frameExpressions[index],{'REFERENCE.moon_angle':angle});
+    const hits=images.filter(([,name])=>evaluate(expressions.get(name),{'REFERENCE.moon_angle':angle})).map(m=>Number(m[2]));
+    assert.deepEqual(hits,k===30?[]:[k],'one cup per moon at carrier angle '+angle);
   }
   assert.doesNotMatch(group,/<Default>/,'Frame 30 (full) shows no cup');
 }
@@ -246,26 +309,19 @@ for (const [name, id] of [['steps',20], ['minutes',30], ['calories',40]]) {
   const edgeExpression=unescapeXml(edge.match(/<Transform target="angle" value="([^"]+)"/)[1]);
   const targetText=part(name+'_target_display');
   // Leading-end tubes: the normal one rides in the cut-edge group; the low-light
-  // one rotates by the exported fill end. Both sit on the track at clock 180.
+  // one rotates by the same expression. Both sit on the track at clock 180.
   const radius={steps:150,minutes:168,calories:186}[name];
   assert.match(edge,new RegExp('<PartImage name="'+name+'_track_edge" x="222" y="'+(225+radius-8)+'" width="6" height="16">\\s*<Image resource="track_edge" />'));
-  const fillEndSource=element('Group',name+'_fill_end_source');
-  assert.match(fillEndSource,new RegExp('<Reference name="'+name+'_fill_end" source="angle" defaultValue="214"'));
-  assert.equal(transformOf(fillEndSource,'angle'),endExpression,'The exported fill end is the same expression as the fill end angle');
-  assert.ok(face.indexOf('<Group name="'+name+'_fill_end_source"')<face.indexOf('<Condition>',face.indexOf('<Group name="'+name+'_track_render"')),'The fill-end source is never hidden by the track condition');
+  assert.equal(edgeExpression,endExpression+' - 180','The cut edge turns to the fill end');
   const lowEdge=element('Group',name+'_lowlight_edge');
   assert.ok(lowEdge.includes('pivotX="0.5" pivotY="0.5">'),'Low-light edge turns about the dial centre');
-  assert.equal(transformOf(lowEdge,'angle'),'[REFERENCE.'+name+'_fill_end] - 180');
+  assert.equal(transformOf(lowEdge,'angle'),edgeExpression,'The low-light tube turns exactly like the cut edge');
   assert.match(lowEdge,new RegExp('<PartImage x="212" y="'+(225+radius-18)+'" width="26" height="36">\\s*<Image resource="lowlight_track_edge" />'));
   const lowEdgeAngle=transformOf(lowEdge,'angle');
   assert.equal(expressions.get(name+'_lowlight_edge_visible'),expressions.get(name+'_track_visible'),'Low-light edge shows exactly when the fill does');
   const rangeValid=exportedExpression(name+'_range_valid');
   // Every edge angle must equal the fill end, at rest and through the sweep.
-  const sweepStates=[{},...[0,0.1,0.24,0.5,0.75,0.9,0.999].map(p=>{
-    const st={'REFERENCE.sweep_progress':p};
-    for(const k of ['home','turn','settle']) st['REFERENCE.sweep_'+k]=evaluate(transformOf(element('Group','sweep_'+k+'_source'),'angle'),st);
-    return st;
-  })];
+  const sweepStates=[{},...[0,0.1,0.24,0.5,0.75,0.9,0.999].map(p=>sweepRefs(p))];
   const checkEdges=(refs,shown)=>{
     for(const st of sweepStates) {
       const r={...refs,...st};
@@ -273,7 +329,7 @@ for (const [name, id] of [['steps',20], ['minutes',30], ['calories',40]]) {
       const visible=!!evaluate(expressions.get(name+'_track_visible'),r);
       assert.equal(visible,shown || r['REFERENCE.sweep_progress']<1,'track '+name+' visibility');
       assert.ok(Math.abs(evaluate(edgeExpression,r)+180-fillEnd)<1e-9,'normal edge at fill end');
-      assert.ok(Math.abs(evaluate(lowEdgeAngle,{...r,['REFERENCE.'+name+'_fill_end']:evaluate(transformOf(fillEndSource,'angle'),r)})+180-fillEnd)<1e-9,'low-light edge at fill end');
+      assert.ok(Math.abs(evaluate(lowEdgeAngle,r)+180-fillEnd)<1e-9,'low-light edge at fill end');
       assert.ok(fillEnd>=146-1e-9 && fillEnd<=214+1e-9,'edge stays on the track');
     }
   };
@@ -386,9 +442,33 @@ for(const [ambientName,liveName] of [['ambient_weekday','drum_weekday'],['ambien
     face.match(new RegExp(`name="${liveName}"[\\s\\S]*?size="([^"]+)"`))[1],
     `${ambientName} uses the live date size`);
 }
-const sweepControl=face.slice(face.indexOf('<Group name="sweep_control"'),face.indexOf('<!-- The twin-moon'));
-assert.match(sweepControl, /<Compare expression="sweep_requested">[\s\S]*\[UTC_TIMESTAMP\]/);
-assert.doesNotMatch(face.replace(sweepControl,''), /\[(?:UTC_TIMESTAMP|MILLISECOND|SECOND_MILLISECOND|ACCELEROMETER[^\]]*)\]|<Sweep\b|<Gyro\b/);
+const hubRange=face.match(/<ComplicationSlot slotId="50"[\s\S]*?<Complication type="RANGED_VALUE">([\s\S]*?)<\/Complication>/)[1];
+assert.doesNotMatch(face,/sweep_control|sweep_start/,'The sweep is computed in the hub slot, with no derived References');
+// The exports (and all UTC_TIMESTAMP maths) live only in the Compare branch of a
+// Condition that reads the hub's own fields and the battery, so the timestamp is
+// reachable only while a sweep runs.
+const sweepBranch=hubRange.match(/<Condition>\s*<Expressions><Expression name="sweep_requested">([^<]+)<\/Expression><\/Expressions>\s*<Compare expression="sweep_requested">([\s\S]*?)<\/Compare>\s*<\/Condition>/);
+assert.ok(sweepBranch,'Slot 50 gates the sweep exports with one Condition');
+const sweepRequested=unescapeXml(sweepBranch[1]);
+assert.deepEqual([...new Set([...sweepRequested.matchAll(/\[([^\]]+)\]/g)].map(m=>m[1]))].sort(),['BATTERY_PERCENT','COMPLICATION.RANGED_VALUE_MAX','COMPLICATION.RANGED_VALUE_MIN','COMPLICATION.RANGED_VALUE_VALUE']);
+for(const [max,min,value,battery,expected] of [[86400000,0,43200001,73,true],[86400000,0,0,73,false],[100,0,5,73,false],[86400000,1,5,73,false],[86400000,0,5,15,false],[86400000,0,5,16,true]]) {
+  assert.equal(!!evaluate(sweepRequested,{'COMPLICATION.RANGED_VALUE_MAX':max,'COMPLICATION.RANGED_VALUE_MIN':min,'COMPLICATION.RANGED_VALUE_VALUE':value,BATTERY_PERCENT:battery}),expected,'sweep_requested '+[max,min,value,battery]);
+}
+assert.equal([...face.matchAll(/\[UTC_TIMESTAMP\]/g)].length,[...sweepBranch[2].matchAll(/\[UTC_TIMESTAMP\]/g)].length,'UTC_TIMESTAMP appears only inside the sweep branch');
+for(const [k,def] of [['progress',1],['home',0],['turn',0],['settle',1]]) {
+  const group=element('Group','sweep_'+k+'_source');
+  assert.ok(sweepBranch[2].includes(group),'sweep_'+k+' is exported inside the sweep branch of slot 50');
+  // A Reference the runtime never removes keeps its last value: at the end of the
+  // window (progress 1) each export must already equal its idle default.
+  for(const elapsed of [6000,6001,7000,59999]) assert.equal(evaluate(transformOf(group,'angle'),hubData(43200001,elapsed)),def,'sweep_'+k+' ends at its idle value');
+  assert.match(group,new RegExp('<Reference name="sweep_'+k+'" source="angle" defaultValue="'+def+'"'));
+  const expr=transformOf(group,'angle');
+  assert.doesNotMatch(expr,/\[REFERENCE\./);
+  assert.deepEqual([...new Set([...expr.matchAll(/\[([^\]]+)\]/g)].map(m=>m[1]))].sort(),['BATTERY_PERCENT','COMPLICATION.RANGED_VALUE_MAX','COMPLICATION.RANGED_VALUE_MIN','COMPLICATION.RANGED_VALUE_VALUE','UTC_TIMESTAMP']);
+  // Idle hub, a foreign range or 15 percent battery give exactly the default.
+  for(const data of [hubData(0,3000),hubData(43200001,3000,73,{'COMPLICATION.RANGED_VALUE_MAX':100}),hubData(43200001,3000,15)]) assert.equal(evaluate(expr,data),def,'sweep_'+k+' idle');
+}
+assert.doesNotMatch(face.replace(hubRange,''), /\[(?:UTC_TIMESTAMP|MILLISECOND|SECOND_MILLISECOND|ACCELEROMETER[^\]]*)\]|<Sweep\b|<Gyro\b/);
 assert.doesNotMatch(face, /\u00c2\u00b0|\u00e2\u20ac\u201d/);
 assert.match(manifest, /android:hasCode="false"/);
 assert.doesNotMatch(manifest, /<service\b|<activity\b|<uses-permission\b/);
@@ -478,16 +558,21 @@ assert.equal(strings.get('light_mode'),'Low-light dial');
 const lightBranches=new Map([...element('Group','light_mode_source').match(/<ListConfiguration id="light_mode">([\s\S]*?)<\/ListConfiguration>/)[1]
   .matchAll(/<ListOption id="(\d)">([\s\S]*?)<\/ListOption>/g)].map(m=>[Number(m[1]),Object.fromEntries([...m[2].matchAll(/<Transform target="angle" value="([^"]+)" \/>\s*<Reference name="([^"]+)"/g)].map(r=>['REFERENCE.'+r[2],Number(r[1])]))]));
 assert.deepEqual([...lightBranches.keys()],[0,1,2]);
-const lowLightSource=element('Group','low_light_source');
-assert.match(lowLightSource,/<Reference name="low_light" source="angle" defaultValue="0"/);
-const lowLightExpression=transformOf(lowLightSource,'angle');
-const lowLight=(mode,signal)=>evaluate(lowLightExpression,{...lightBranches.get(mode),'REFERENCE.low_light_signal':signal});
+// Low light = "forced, or auto and the signal is 1", evaluated by every reader
+// itself (a derived low_light Reference crashed Samsung's runtime in ambient).
+const LOW_LIGHT='([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 && [REFERENCE.low_light_signal] == 1))';
+assert.doesNotMatch(face,/\[REFERENCE\.low_light\]|name="low_light"/);
+const decodedFace=unescapeXml(face);
+assert.equal([...decodedFace.matchAll(/\[REFERENCE\.(?:light_mode_forced|light_mode_auto|low_light_signal)\]/g)].length,(decodedFace.split(LOW_LIGHT).length-1)*3,'Every low-light reader uses the complete selection');
+const lightModes=[[0,0],[0,1],[1,0],[1,1],[2,0],[2,1]];
+const lightState=(mode,signal)=>({...lightBranches.get(mode),'REFERENCE.low_light_signal':signal});
+const lowLight=(mode,signal)=>evaluate(LOW_LIGHT,lightState(mode,signal))?1:0;
 for(const [mode,signal,expected] of [[0,0,0],[0,1,1],[1,0,0],[1,1,0],[2,0,1],[2,1,1]]) {
-  assert.equal(lowLight(mode,signal),expected,`low_light for light_mode ${mode} and signal ${signal}`);
+  assert.equal(lowLight(mode,signal),expected,`low light for light_mode ${mode} and signal ${signal}`);
 }
-assert.equal(evaluate(lowLightExpression,{}),0,'Defaults give the normal dial');
+assert.equal(evaluate(LOW_LIGHT,referenceDefaults)?1:0,0,'Defaults give the normal dial');
 // Reference sources must not sit inside anything hidden in interactive mode.
-for(const name of ['light_mode_source','low_light_source']) {
+for(const name of ['light_mode_source']) {
   const source=element('Group',name);
   assert.doesNotMatch(source,/<Variant|target="alpha"/);
   const index=face.indexOf('<Group name="'+name+'"');
@@ -498,11 +583,11 @@ assert.match(lowlightDial,/^<Group name="lowlight_dial" x="0" y="0" width="450" 
 assert.match(lowlightDial,/<PartImage x="0" y="0" width="450" height="450">\s*<Image resource="lowlight_dial" \/>/);
 const overlayIndex=face.indexOf('<Group name="lowlight_dial"');
 assert.ok(overlayIndex>face.indexOf('<Group name="calories_track_render"') && overlayIndex<face.indexOf('<Group name="ambient_dial"') && overlayIndex<face.indexOf('<Group name="normal_hands"'),'The overlay covers the whole dial and sits under the hands');
-for(const signal of [0,1]) assert.equal(evaluate(transformOf(lowlightDial,'alpha'),{'REFERENCE.low_light':signal}),signal?255:0);
+for(const [mode,signal] of lightModes) assert.equal(evaluate(transformOf(lowlightDial,'alpha'),lightState(mode,signal)),lowLight(mode,signal)?255:0);
 // Glowing parts above the overlay: battery level line and track leading ends.
 const lowlightGlow=element('Group','lowlight_glow');
 assert.match(lowlightGlow,/^<Group name="lowlight_glow" x="0" y="0" width="450" height="450">\s*<Variant mode="AMBIENT" target="alpha" value="0" \/>/);
-for(const signal of [0,1]) assert.equal(evaluate(transformOf(lowlightGlow,'alpha'),{'REFERENCE.low_light':signal}),signal?255:0);
+for(const [mode,signal] of lightModes) assert.equal(evaluate(transformOf(lowlightGlow,'alpha'),lightState(mode,signal)),lowLight(mode,signal)?255:0);
 const glowIndex=face.indexOf('<Group name="lowlight_glow"');
 assert.ok(glowIndex>overlayIndex && glowIndex<face.indexOf('<Group name="ambient_dial"') && glowIndex<face.indexOf('<Group name="normal_hands"'),'Glowing parts sit above the overlay and under the hands');
 const lowSlider=element('PartImage','lowlight_battery_slider');
@@ -535,11 +620,11 @@ for(const name of ['hour','minute']) {
 assert.match(handGroups.sweep_lowlight_hands,/resource="lowlight_hour_hand"[\s\S]*resource="lowlight_minute_hand"/);
 const alphaOf=(name,data)=>evaluate(transformOf(handGroups[name],'alpha'),data);
 let handStates=0;
-for(const ambientMode of [false,true]) for(const low of [0,1]) for(const [battery,requested] of [[73,false],[73,true],[10,false],[10,true]]) for(const progress of [0,0.5,0.999,1]) {
-  // The sweep references exist only while sweep_requested is true; otherwise they keep defaults.
-  const start=requested?1:0;
-  const sweeping=evaluate(expressions.get('sweep_requested'),{'REFERENCE.sweep_start':start,BATTERY_PERCENT:battery});
-  const data={BATTERY_PERCENT:battery,'REFERENCE.low_light':low,'REFERENCE.sweep_progress':sweeping?progress:referenceDefaults['REFERENCE.sweep_progress']};
+for(const ambientMode of [false,true]) for(const [mode,signal] of lightModes) for(const [battery,requested] of [[73,false],[73,true],[10,false],[10,true]]) for(const progress of [0,0.5,0.999,1]) {
+  // The hub slot's exports give the sweep values (idle defaults unless a tap is
+  // published and the battery is above 15 percent).
+  const low=lowLight(mode,signal);
+  const data={BATTERY_PERCENT:battery,...lightState(mode,signal),...sweepRefsFrom(hubData(requested?43200001:0,progress*6000,battery))};
   const sweepShown=!ambientMode && evaluate(expressions.get('sweep_hands_visible'),data);
   const sets={
     normal:!ambientMode && alphaOf('normal_hands',data)>0,
@@ -550,7 +635,7 @@ for(const ambientMode of [false,true]) for(const low of [0,1]) for(const [batter
   };
   const shown=Object.keys(sets).filter(k=>sets[k]);
   const expected=ambientMode?'ambient':data['REFERENCE.sweep_progress']<1?(low?'sweepLowlight':'sweepNormal'):(low?'lowlight':'normal');
-  assert.deepEqual(shown,[expected],`hand sets for ambient ${ambientMode}, low_light ${low}, battery ${battery}, progress ${data['REFERENCE.sweep_progress']}`);
+  assert.deepEqual(shown,[expected],`hand sets for ambient ${ambientMode}, light_mode ${mode} signal ${signal}, battery ${battery}, progress ${data['REFERENCE.sweep_progress']}`);
   if(!ambientMode) {
     for(const name of ['optional_ticking_seconds','optional_sweep_seconds']) assert.equal(alphaOf(name,data),low?64:255,name+' dims to 25 percent in low light');
     const caps=['normal_center_cap','lowlight_center_cap'].map(n=>evaluate(transformOf(element('PartImage',n),'alpha'),data));

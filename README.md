@@ -4,7 +4,7 @@ Emberphase is an open-source mechanical-style analog watch face for **Wear OS 6
 (Android API 36) and later**. Build it for your watch, customize the design, or
 fork it to create your own version.
 
-This branch builds **Emberphase Tritium** (version 0.6.1): the same mechanical
+This branch builds **Emberphase Tritium** (version 0.6.2): the same mechanical
 face with tritium-style luminous hands and markers, a geared two-moon window
 with phase cups, and a low-light dial. It installs alongside the mechanical
 Emberphase face under its own application ID.

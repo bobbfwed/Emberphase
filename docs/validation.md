@@ -306,3 +306,21 @@ partial, at-goal, over-goal and unavailable cases at rest and through the
 sweep, and the new asset sizes. `test-sweep.mjs`, `Test-MoonAperture.ps1` and
 `Test-BalanceWindows.ps1` pass. The new parts have not yet been checked on the
 watch.
+
+Face 0.6.2 (versionCode 42) fixes the crash that left 0.6.1 black overnight.
+Samsung's runtime 4.0.00.16 throws `ConcurrentModificationException` when, while
+the face is ambient or paused, delivering one pending Reference change makes
+another Reference change (see `data-sources.md`, renderer constraint). 0.6.2
+removes every Reference derived from another Reference: the combined
+`low_light`, the two moon frame indices and the three track fill ends are
+gone (each reader computes the value inline), and the four sweep values are
+exported directly in the hub slot from its timestamp, `[UTC_TIMESTAMP]` and the
+battery, inside a Condition on the hub's own fields and the battery (so the
+timestamp is reachable only during a sweep), with the old idle defaults.
+`sweep_turn` now returns to 0 at the end of the six seconds (it used to stay at
+1, which looked the same), so every export ends at its idle value. The test suite's new static check of the
+two rules reports 14 violations on 0.6.1 and none on 0.6.2. Behaviour checks
+are unchanged and pass: the low-light truth table, 192 hand-visibility states
+(now over all six option and signal combinations), both moons' cup frames over
+4,384 half-days and the USNO fixtures, track ends at the fill end, the
+low-light level line, and the six-second sweep. Artwork is unchanged.

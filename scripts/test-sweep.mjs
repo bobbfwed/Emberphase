@@ -39,7 +39,12 @@ assert.equal(seen.weekday.size,7); assert.equal(seen.month.size,12); assert.equa
 const empty=sweepFrame(model,6000,{...fixture,'REFERENCE.minutes_goal_end':214});
 assert.equal(empty.minutes,214);
 const start=86399001;
-assert.equal(evaluateWff(model.expressions.progress,{'REFERENCE.sweep_start':start,UTC_TIMESTAMP:86401000}),1/3);
+const hub=(value,extra={})=>({'COMPLICATION.RANGED_VALUE_MIN':0,'COMPLICATION.RANGED_VALUE_MAX':86400000,'COMPLICATION.RANGED_VALUE_VALUE':value,BATTERY_PERCENT:73,UTC_TIMESTAMP:86401000,...extra});
+assert.equal(evaluateWff(model.expressions.progress,hub(start)),1/3);
+// Idle hub, a foreign range, or 15 percent battery give the idle defaults.
+for(const data of [hub(0),hub(start,{'COMPLICATION.RANGED_VALUE_MAX':100}),hub(start,{BATTERY_PERCENT:15})]) {
+  for(const name of ['progress','home','turn','settle']) assert.equal(evaluateWff(model.expressions[name],data),model.defaults['REFERENCE.sweep_'+name],name+' idle value');
+}
 for(const hour of [0,5.25,11.999]) for(const minute of [0,30.5,59.999]) {
   const f=sweepFrame(model,6000,{...fixture,HOUR_0_11_MINUTE:hour,MINUTE_SECOND:minute});
   assert.ok(Math.abs(wrap(f.hour)-hour*30)<1e-8);

@@ -85,6 +85,40 @@ extract the three numbers from it. The optional, separate consent-based phone
 bridge and Wear OS complication-provider app implement the SDK path for active
 minutes/calories and their goals. They are separate APKs; the face remains resource-only.
 
+## Renderer constraint: no derived References
+
+Samsung's watch-face runtime (`com.samsung.wear.watchface.runtime`
+4.0.00.16) collects changed data sources while the face is ambient or paused
+and delivers them in one loop when it next renders. All `[REFERENCE.*]` values
+share one data provider. If delivering one Reference change makes another
+exported Reference change during that loop, the runtime modifies the set it is
+iterating and throws `ConcurrentModificationException`; the process restarts,
+often crashes again, and can leave a black face. Face 0.6.1 hit this overnight.
+
+From 0.6.2 the face follows two rules, and `scripts/test-watchface.mjs` checks
+them on every run (`node scripts/test-watchface.mjs --reference-rules <file>`
+checks any other copy of the XML):
+
+* **R1.** An element that exports a `<Reference>` may not read
+  `[REFERENCE.*]` in its Transforms or attribute expressions. Exports are
+  computed only from time and date sources, `[BATTERY_PERCENT]`, their own
+  slot's `[COMPLICATION.*]` fields, or constants.
+* **R2.** A `<Reference>` export may sit inside a Condition branch only if
+  none of the enclosing Conditions' expressions reads `[REFERENCE.*]`.
+  Conditions on the slot's own complication fields or the battery are fine:
+  they switch while complication and battery changes are delivered, not
+  during the Reference loop.
+
+Reading References is safe in elements that export nothing (alpha and angle
+transforms, Condition expressions, text). So the sweep values are exported
+directly in the hub slot from its timestamp, `[UTC_TIMESTAMP]` and the
+battery, inside a Condition on the hub's own fields and the battery. That
+keeps `[UTC_TIMESTAMP]` reachable only while a sweep runs. Because the runtime
+never removes a Reference once created, each sweep export also ends at exactly
+its idle value (progress 1, home 0, turn 0, settle 1) when the six seconds are
+up, so a stale last value equals the idle one. The moon cups, low-light selection and track ends compute their values
+inline from base References instead of from derived ones.
+
 ## Weather
 
 The default left inset uses native WFF weather, available since WFF 2:

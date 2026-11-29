@@ -18,33 +18,6 @@
         </ListConfiguration>
     </UserConfigurations>
     <Scene backgroundColor="#000000">
-        <!-- A user tap publishes one UTC-day timestamp through the watch companion.
-             Its six-second timeline returns to zero without polling. Only this
-             active branch uses subsecond time; ordinary operation stays unchanged. -->
-        <Group name="sweep_control" x="0" y="0" width="450" height="450">
-            <Variant mode="AMBIENT" target="alpha" value="0" duration="0" />
-            <Condition>
-                <Expressions><Expression name="sweep_requested">[REFERENCE.sweep_start] &gt; 0 &amp;&amp; [BATTERY_PERCENT] &gt; 15</Expression></Expressions>
-                <Compare expression="sweep_requested">
-                    <Group name="sweep_progress_source" x="0" y="0" width="1" height="1">
-                        <Transform target="angle" value="clamp((([UTC_TIMESTAMP] % 86400000 - ([REFERENCE.sweep_start] - 1) + 86400000) % 86400000) / 6000, 0, 1)" />
-                        <Reference name="sweep_progress" source="angle" defaultValue="1" />
-                    </Group>
-                    <Group name="sweep_home_source" x="0" y="0" width="1" height="1">
-                        <Transform target="angle" value="1 - ((clamp([REFERENCE.sweep_progress] / 0.24, 0, 1)) * (clamp([REFERENCE.sweep_progress] / 0.24, 0, 1)) * (3 - 2 * (clamp([REFERENCE.sweep_progress] / 0.24, 0, 1))))" />
-                        <Reference name="sweep_home" source="angle" defaultValue="0" />
-                    </Group>
-                    <Group name="sweep_turn_source" x="0" y="0" width="1" height="1">
-                        <Transform target="angle" value="(clamp(([REFERENCE.sweep_progress] - 0.24) / 0.51, 0, 1)) * (clamp(([REFERENCE.sweep_progress] - 0.24) / 0.51, 0, 1)) * (3 - 2 * (clamp(([REFERENCE.sweep_progress] - 0.24) / 0.51, 0, 1)))" />
-                        <Reference name="sweep_turn" source="angle" defaultValue="0" />
-                    </Group>
-                    <Group name="sweep_settle_source" x="0" y="0" width="1" height="1">
-                        <Transform target="angle" value="(clamp(([REFERENCE.sweep_progress] - 0.75) / 0.25, 0, 1)) * (clamp(([REFERENCE.sweep_progress] - 0.75) / 0.25, 0, 1)) * (clamp(([REFERENCE.sweep_progress] - 0.75) / 0.25, 0, 1)) * ((clamp(([REFERENCE.sweep_progress] - 0.75) / 0.25, 0, 1)) * (6 * (clamp(([REFERENCE.sweep_progress] - 0.75) / 0.25, 0, 1)) - 15) + 10)" />
-                        <Reference name="sweep_settle" source="angle" defaultValue="1" />
-                    </Group>
-                </Compare>
-            </Condition>
-        </Group>
         <!-- The twin-moon carrier uses a mean lunation from 2000-01-06 18:14 UTC.
              Gregorian date plus AM/PM changes only at 00:00/12:00 UTC. Sample
              each half-day at its midpoint; modulo two keeps the carrier continuous
@@ -67,78 +40,71 @@
                      the top: 0 is full, negative angles (left, waxing) rise clockwise.
                      Within 88.5 degrees of the top, frame k = round((a + 90) / 3) is
                      shown; frame 30 (full) has no cup. Otherwise frame 00 covers the
-                     moon. In the expressions, w = a + 180, wrapped into 0..360. -->
-                <Group name="moon_frame_1_source" x="0" y="0" width="1" height="1">
-                    <Transform target="angle" value="((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)" />
-                    <Reference name="moon_frame_1" source="angle" defaultValue="0" />
-                </Group>
-                <Group name="moon_frame_2_source" x="0" y="0" width="1" height="1">
-                    <Transform target="angle" value="(([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)" />
-                    <Reference name="moon_frame_2" source="angle" defaultValue="0" />
-                </Group>
+                     moon. Each Compare computes the frame from moon_angle itself (no
+                     derived Reference); w = a + 180, wrapped into 0..360. -->
                 <Group name="moon_cups_1" x="0" y="0" width="140" height="140" pivotX="0.5" pivotY="0.5">
                     <Transform target="angle" value="[REFERENCE.moon_angle]" />
                     <Condition>
                         <Expressions>
-                            <Expression name="moon_1_cup_00">[REFERENCE.moon_frame_1] == 0</Expression>
-                            <Expression name="moon_1_cup_01">[REFERENCE.moon_frame_1] == 1</Expression>
-                            <Expression name="moon_1_cup_02">[REFERENCE.moon_frame_1] == 2</Expression>
-                            <Expression name="moon_1_cup_03">[REFERENCE.moon_frame_1] == 3</Expression>
-                            <Expression name="moon_1_cup_04">[REFERENCE.moon_frame_1] == 4</Expression>
-                            <Expression name="moon_1_cup_05">[REFERENCE.moon_frame_1] == 5</Expression>
-                            <Expression name="moon_1_cup_06">[REFERENCE.moon_frame_1] == 6</Expression>
-                            <Expression name="moon_1_cup_07">[REFERENCE.moon_frame_1] == 7</Expression>
-                            <Expression name="moon_1_cup_08">[REFERENCE.moon_frame_1] == 8</Expression>
-                            <Expression name="moon_1_cup_09">[REFERENCE.moon_frame_1] == 9</Expression>
-                            <Expression name="moon_1_cup_10">[REFERENCE.moon_frame_1] == 10</Expression>
-                            <Expression name="moon_1_cup_11">[REFERENCE.moon_frame_1] == 11</Expression>
-                            <Expression name="moon_1_cup_12">[REFERENCE.moon_frame_1] == 12</Expression>
-                            <Expression name="moon_1_cup_13">[REFERENCE.moon_frame_1] == 13</Expression>
-                            <Expression name="moon_1_cup_14">[REFERENCE.moon_frame_1] == 14</Expression>
-                            <Expression name="moon_1_cup_15">[REFERENCE.moon_frame_1] == 15</Expression>
-                            <Expression name="moon_1_cup_16">[REFERENCE.moon_frame_1] == 16</Expression>
-                            <Expression name="moon_1_cup_17">[REFERENCE.moon_frame_1] == 17</Expression>
-                            <Expression name="moon_1_cup_18">[REFERENCE.moon_frame_1] == 18</Expression>
-                            <Expression name="moon_1_cup_19">[REFERENCE.moon_frame_1] == 19</Expression>
-                            <Expression name="moon_1_cup_20">[REFERENCE.moon_frame_1] == 20</Expression>
-                            <Expression name="moon_1_cup_21">[REFERENCE.moon_frame_1] == 21</Expression>
-                            <Expression name="moon_1_cup_22">[REFERENCE.moon_frame_1] == 22</Expression>
-                            <Expression name="moon_1_cup_23">[REFERENCE.moon_frame_1] == 23</Expression>
-                            <Expression name="moon_1_cup_24">[REFERENCE.moon_frame_1] == 24</Expression>
-                            <Expression name="moon_1_cup_25">[REFERENCE.moon_frame_1] == 25</Expression>
-                            <Expression name="moon_1_cup_26">[REFERENCE.moon_frame_1] == 26</Expression>
-                            <Expression name="moon_1_cup_27">[REFERENCE.moon_frame_1] == 27</Expression>
-                            <Expression name="moon_1_cup_28">[REFERENCE.moon_frame_1] == 28</Expression>
-                            <Expression name="moon_1_cup_29">[REFERENCE.moon_frame_1] == 29</Expression>
-                            <Expression name="moon_1_cup_31">[REFERENCE.moon_frame_1] == 31</Expression>
-                            <Expression name="moon_1_cup_32">[REFERENCE.moon_frame_1] == 32</Expression>
-                            <Expression name="moon_1_cup_33">[REFERENCE.moon_frame_1] == 33</Expression>
-                            <Expression name="moon_1_cup_34">[REFERENCE.moon_frame_1] == 34</Expression>
-                            <Expression name="moon_1_cup_35">[REFERENCE.moon_frame_1] == 35</Expression>
-                            <Expression name="moon_1_cup_36">[REFERENCE.moon_frame_1] == 36</Expression>
-                            <Expression name="moon_1_cup_37">[REFERENCE.moon_frame_1] == 37</Expression>
-                            <Expression name="moon_1_cup_38">[REFERENCE.moon_frame_1] == 38</Expression>
-                            <Expression name="moon_1_cup_39">[REFERENCE.moon_frame_1] == 39</Expression>
-                            <Expression name="moon_1_cup_40">[REFERENCE.moon_frame_1] == 40</Expression>
-                            <Expression name="moon_1_cup_41">[REFERENCE.moon_frame_1] == 41</Expression>
-                            <Expression name="moon_1_cup_42">[REFERENCE.moon_frame_1] == 42</Expression>
-                            <Expression name="moon_1_cup_43">[REFERENCE.moon_frame_1] == 43</Expression>
-                            <Expression name="moon_1_cup_44">[REFERENCE.moon_frame_1] == 44</Expression>
-                            <Expression name="moon_1_cup_45">[REFERENCE.moon_frame_1] == 45</Expression>
-                            <Expression name="moon_1_cup_46">[REFERENCE.moon_frame_1] == 46</Expression>
-                            <Expression name="moon_1_cup_47">[REFERENCE.moon_frame_1] == 47</Expression>
-                            <Expression name="moon_1_cup_48">[REFERENCE.moon_frame_1] == 48</Expression>
-                            <Expression name="moon_1_cup_49">[REFERENCE.moon_frame_1] == 49</Expression>
-                            <Expression name="moon_1_cup_50">[REFERENCE.moon_frame_1] == 50</Expression>
-                            <Expression name="moon_1_cup_51">[REFERENCE.moon_frame_1] == 51</Expression>
-                            <Expression name="moon_1_cup_52">[REFERENCE.moon_frame_1] == 52</Expression>
-                            <Expression name="moon_1_cup_53">[REFERENCE.moon_frame_1] == 53</Expression>
-                            <Expression name="moon_1_cup_54">[REFERENCE.moon_frame_1] == 54</Expression>
-                            <Expression name="moon_1_cup_55">[REFERENCE.moon_frame_1] == 55</Expression>
-                            <Expression name="moon_1_cup_56">[REFERENCE.moon_frame_1] == 56</Expression>
-                            <Expression name="moon_1_cup_57">[REFERENCE.moon_frame_1] == 57</Expression>
-                            <Expression name="moon_1_cup_58">[REFERENCE.moon_frame_1] == 58</Expression>
-                            <Expression name="moon_1_cup_59">[REFERENCE.moon_frame_1] == 59</Expression>
+                            <Expression name="moon_1_cup_00">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 0</Expression>
+                            <Expression name="moon_1_cup_01">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 1</Expression>
+                            <Expression name="moon_1_cup_02">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 2</Expression>
+                            <Expression name="moon_1_cup_03">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 3</Expression>
+                            <Expression name="moon_1_cup_04">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 4</Expression>
+                            <Expression name="moon_1_cup_05">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 5</Expression>
+                            <Expression name="moon_1_cup_06">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 6</Expression>
+                            <Expression name="moon_1_cup_07">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 7</Expression>
+                            <Expression name="moon_1_cup_08">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 8</Expression>
+                            <Expression name="moon_1_cup_09">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 9</Expression>
+                            <Expression name="moon_1_cup_10">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 10</Expression>
+                            <Expression name="moon_1_cup_11">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 11</Expression>
+                            <Expression name="moon_1_cup_12">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 12</Expression>
+                            <Expression name="moon_1_cup_13">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 13</Expression>
+                            <Expression name="moon_1_cup_14">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 14</Expression>
+                            <Expression name="moon_1_cup_15">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 15</Expression>
+                            <Expression name="moon_1_cup_16">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 16</Expression>
+                            <Expression name="moon_1_cup_17">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 17</Expression>
+                            <Expression name="moon_1_cup_18">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 18</Expression>
+                            <Expression name="moon_1_cup_19">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 19</Expression>
+                            <Expression name="moon_1_cup_20">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 20</Expression>
+                            <Expression name="moon_1_cup_21">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 21</Expression>
+                            <Expression name="moon_1_cup_22">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 22</Expression>
+                            <Expression name="moon_1_cup_23">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 23</Expression>
+                            <Expression name="moon_1_cup_24">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 24</Expression>
+                            <Expression name="moon_1_cup_25">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 25</Expression>
+                            <Expression name="moon_1_cup_26">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 26</Expression>
+                            <Expression name="moon_1_cup_27">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 27</Expression>
+                            <Expression name="moon_1_cup_28">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 28</Expression>
+                            <Expression name="moon_1_cup_29">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 29</Expression>
+                            <Expression name="moon_1_cup_31">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 31</Expression>
+                            <Expression name="moon_1_cup_32">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 32</Expression>
+                            <Expression name="moon_1_cup_33">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 33</Expression>
+                            <Expression name="moon_1_cup_34">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 34</Expression>
+                            <Expression name="moon_1_cup_35">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 35</Expression>
+                            <Expression name="moon_1_cup_36">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 36</Expression>
+                            <Expression name="moon_1_cup_37">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 37</Expression>
+                            <Expression name="moon_1_cup_38">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 38</Expression>
+                            <Expression name="moon_1_cup_39">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 39</Expression>
+                            <Expression name="moon_1_cup_40">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 40</Expression>
+                            <Expression name="moon_1_cup_41">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 41</Expression>
+                            <Expression name="moon_1_cup_42">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 42</Expression>
+                            <Expression name="moon_1_cup_43">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 43</Expression>
+                            <Expression name="moon_1_cup_44">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 44</Expression>
+                            <Expression name="moon_1_cup_45">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 45</Expression>
+                            <Expression name="moon_1_cup_46">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 46</Expression>
+                            <Expression name="moon_1_cup_47">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 47</Expression>
+                            <Expression name="moon_1_cup_48">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 48</Expression>
+                            <Expression name="moon_1_cup_49">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 49</Expression>
+                            <Expression name="moon_1_cup_50">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 50</Expression>
+                            <Expression name="moon_1_cup_51">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 51</Expression>
+                            <Expression name="moon_1_cup_52">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 52</Expression>
+                            <Expression name="moon_1_cup_53">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 53</Expression>
+                            <Expression name="moon_1_cup_54">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 54</Expression>
+                            <Expression name="moon_1_cup_55">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 55</Expression>
+                            <Expression name="moon_1_cup_56">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 56</Expression>
+                            <Expression name="moon_1_cup_57">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 57</Expression>
+                            <Expression name="moon_1_cup_58">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 58</Expression>
+                            <Expression name="moon_1_cup_59">(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &lt;= 91.5 || (([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor(((([REFERENCE.moon_angle] + 180) % 360 + 360) % 360 - 90) / 3 + 0.5)) == 59</Expression>
                         </Expressions>
                         <Compare expression="moon_1_cup_00"><PartImage x="41" y="3" width="58" height="58"><Image resource="moon_cup_00" /></PartImage></Compare>
                         <Compare expression="moon_1_cup_01"><PartImage x="41" y="3" width="58" height="58"><Image resource="moon_cup_01" /></PartImage></Compare>
@@ -205,65 +171,65 @@
                     <Transform target="angle" value="[REFERENCE.moon_angle] + 180" />
                     <Condition>
                         <Expressions>
-                            <Expression name="moon_2_cup_00">[REFERENCE.moon_frame_2] == 0</Expression>
-                            <Expression name="moon_2_cup_01">[REFERENCE.moon_frame_2] == 1</Expression>
-                            <Expression name="moon_2_cup_02">[REFERENCE.moon_frame_2] == 2</Expression>
-                            <Expression name="moon_2_cup_03">[REFERENCE.moon_frame_2] == 3</Expression>
-                            <Expression name="moon_2_cup_04">[REFERENCE.moon_frame_2] == 4</Expression>
-                            <Expression name="moon_2_cup_05">[REFERENCE.moon_frame_2] == 5</Expression>
-                            <Expression name="moon_2_cup_06">[REFERENCE.moon_frame_2] == 6</Expression>
-                            <Expression name="moon_2_cup_07">[REFERENCE.moon_frame_2] == 7</Expression>
-                            <Expression name="moon_2_cup_08">[REFERENCE.moon_frame_2] == 8</Expression>
-                            <Expression name="moon_2_cup_09">[REFERENCE.moon_frame_2] == 9</Expression>
-                            <Expression name="moon_2_cup_10">[REFERENCE.moon_frame_2] == 10</Expression>
-                            <Expression name="moon_2_cup_11">[REFERENCE.moon_frame_2] == 11</Expression>
-                            <Expression name="moon_2_cup_12">[REFERENCE.moon_frame_2] == 12</Expression>
-                            <Expression name="moon_2_cup_13">[REFERENCE.moon_frame_2] == 13</Expression>
-                            <Expression name="moon_2_cup_14">[REFERENCE.moon_frame_2] == 14</Expression>
-                            <Expression name="moon_2_cup_15">[REFERENCE.moon_frame_2] == 15</Expression>
-                            <Expression name="moon_2_cup_16">[REFERENCE.moon_frame_2] == 16</Expression>
-                            <Expression name="moon_2_cup_17">[REFERENCE.moon_frame_2] == 17</Expression>
-                            <Expression name="moon_2_cup_18">[REFERENCE.moon_frame_2] == 18</Expression>
-                            <Expression name="moon_2_cup_19">[REFERENCE.moon_frame_2] == 19</Expression>
-                            <Expression name="moon_2_cup_20">[REFERENCE.moon_frame_2] == 20</Expression>
-                            <Expression name="moon_2_cup_21">[REFERENCE.moon_frame_2] == 21</Expression>
-                            <Expression name="moon_2_cup_22">[REFERENCE.moon_frame_2] == 22</Expression>
-                            <Expression name="moon_2_cup_23">[REFERENCE.moon_frame_2] == 23</Expression>
-                            <Expression name="moon_2_cup_24">[REFERENCE.moon_frame_2] == 24</Expression>
-                            <Expression name="moon_2_cup_25">[REFERENCE.moon_frame_2] == 25</Expression>
-                            <Expression name="moon_2_cup_26">[REFERENCE.moon_frame_2] == 26</Expression>
-                            <Expression name="moon_2_cup_27">[REFERENCE.moon_frame_2] == 27</Expression>
-                            <Expression name="moon_2_cup_28">[REFERENCE.moon_frame_2] == 28</Expression>
-                            <Expression name="moon_2_cup_29">[REFERENCE.moon_frame_2] == 29</Expression>
-                            <Expression name="moon_2_cup_31">[REFERENCE.moon_frame_2] == 31</Expression>
-                            <Expression name="moon_2_cup_32">[REFERENCE.moon_frame_2] == 32</Expression>
-                            <Expression name="moon_2_cup_33">[REFERENCE.moon_frame_2] == 33</Expression>
-                            <Expression name="moon_2_cup_34">[REFERENCE.moon_frame_2] == 34</Expression>
-                            <Expression name="moon_2_cup_35">[REFERENCE.moon_frame_2] == 35</Expression>
-                            <Expression name="moon_2_cup_36">[REFERENCE.moon_frame_2] == 36</Expression>
-                            <Expression name="moon_2_cup_37">[REFERENCE.moon_frame_2] == 37</Expression>
-                            <Expression name="moon_2_cup_38">[REFERENCE.moon_frame_2] == 38</Expression>
-                            <Expression name="moon_2_cup_39">[REFERENCE.moon_frame_2] == 39</Expression>
-                            <Expression name="moon_2_cup_40">[REFERENCE.moon_frame_2] == 40</Expression>
-                            <Expression name="moon_2_cup_41">[REFERENCE.moon_frame_2] == 41</Expression>
-                            <Expression name="moon_2_cup_42">[REFERENCE.moon_frame_2] == 42</Expression>
-                            <Expression name="moon_2_cup_43">[REFERENCE.moon_frame_2] == 43</Expression>
-                            <Expression name="moon_2_cup_44">[REFERENCE.moon_frame_2] == 44</Expression>
-                            <Expression name="moon_2_cup_45">[REFERENCE.moon_frame_2] == 45</Expression>
-                            <Expression name="moon_2_cup_46">[REFERENCE.moon_frame_2] == 46</Expression>
-                            <Expression name="moon_2_cup_47">[REFERENCE.moon_frame_2] == 47</Expression>
-                            <Expression name="moon_2_cup_48">[REFERENCE.moon_frame_2] == 48</Expression>
-                            <Expression name="moon_2_cup_49">[REFERENCE.moon_frame_2] == 49</Expression>
-                            <Expression name="moon_2_cup_50">[REFERENCE.moon_frame_2] == 50</Expression>
-                            <Expression name="moon_2_cup_51">[REFERENCE.moon_frame_2] == 51</Expression>
-                            <Expression name="moon_2_cup_52">[REFERENCE.moon_frame_2] == 52</Expression>
-                            <Expression name="moon_2_cup_53">[REFERENCE.moon_frame_2] == 53</Expression>
-                            <Expression name="moon_2_cup_54">[REFERENCE.moon_frame_2] == 54</Expression>
-                            <Expression name="moon_2_cup_55">[REFERENCE.moon_frame_2] == 55</Expression>
-                            <Expression name="moon_2_cup_56">[REFERENCE.moon_frame_2] == 56</Expression>
-                            <Expression name="moon_2_cup_57">[REFERENCE.moon_frame_2] == 57</Expression>
-                            <Expression name="moon_2_cup_58">[REFERENCE.moon_frame_2] == 58</Expression>
-                            <Expression name="moon_2_cup_59">[REFERENCE.moon_frame_2] == 59</Expression>
+                            <Expression name="moon_2_cup_00">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 0</Expression>
+                            <Expression name="moon_2_cup_01">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 1</Expression>
+                            <Expression name="moon_2_cup_02">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 2</Expression>
+                            <Expression name="moon_2_cup_03">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 3</Expression>
+                            <Expression name="moon_2_cup_04">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 4</Expression>
+                            <Expression name="moon_2_cup_05">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 5</Expression>
+                            <Expression name="moon_2_cup_06">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 6</Expression>
+                            <Expression name="moon_2_cup_07">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 7</Expression>
+                            <Expression name="moon_2_cup_08">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 8</Expression>
+                            <Expression name="moon_2_cup_09">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 9</Expression>
+                            <Expression name="moon_2_cup_10">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 10</Expression>
+                            <Expression name="moon_2_cup_11">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 11</Expression>
+                            <Expression name="moon_2_cup_12">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 12</Expression>
+                            <Expression name="moon_2_cup_13">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 13</Expression>
+                            <Expression name="moon_2_cup_14">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 14</Expression>
+                            <Expression name="moon_2_cup_15">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 15</Expression>
+                            <Expression name="moon_2_cup_16">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 16</Expression>
+                            <Expression name="moon_2_cup_17">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 17</Expression>
+                            <Expression name="moon_2_cup_18">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 18</Expression>
+                            <Expression name="moon_2_cup_19">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 19</Expression>
+                            <Expression name="moon_2_cup_20">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 20</Expression>
+                            <Expression name="moon_2_cup_21">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 21</Expression>
+                            <Expression name="moon_2_cup_22">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 22</Expression>
+                            <Expression name="moon_2_cup_23">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 23</Expression>
+                            <Expression name="moon_2_cup_24">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 24</Expression>
+                            <Expression name="moon_2_cup_25">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 25</Expression>
+                            <Expression name="moon_2_cup_26">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 26</Expression>
+                            <Expression name="moon_2_cup_27">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 27</Expression>
+                            <Expression name="moon_2_cup_28">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 28</Expression>
+                            <Expression name="moon_2_cup_29">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 29</Expression>
+                            <Expression name="moon_2_cup_31">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 31</Expression>
+                            <Expression name="moon_2_cup_32">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 32</Expression>
+                            <Expression name="moon_2_cup_33">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 33</Expression>
+                            <Expression name="moon_2_cup_34">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 34</Expression>
+                            <Expression name="moon_2_cup_35">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 35</Expression>
+                            <Expression name="moon_2_cup_36">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 36</Expression>
+                            <Expression name="moon_2_cup_37">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 37</Expression>
+                            <Expression name="moon_2_cup_38">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 38</Expression>
+                            <Expression name="moon_2_cup_39">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 39</Expression>
+                            <Expression name="moon_2_cup_40">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 40</Expression>
+                            <Expression name="moon_2_cup_41">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 41</Expression>
+                            <Expression name="moon_2_cup_42">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 42</Expression>
+                            <Expression name="moon_2_cup_43">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 43</Expression>
+                            <Expression name="moon_2_cup_44">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 44</Expression>
+                            <Expression name="moon_2_cup_45">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 45</Expression>
+                            <Expression name="moon_2_cup_46">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 46</Expression>
+                            <Expression name="moon_2_cup_47">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 47</Expression>
+                            <Expression name="moon_2_cup_48">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 48</Expression>
+                            <Expression name="moon_2_cup_49">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 49</Expression>
+                            <Expression name="moon_2_cup_50">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 50</Expression>
+                            <Expression name="moon_2_cup_51">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 51</Expression>
+                            <Expression name="moon_2_cup_52">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 52</Expression>
+                            <Expression name="moon_2_cup_53">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 53</Expression>
+                            <Expression name="moon_2_cup_54">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 54</Expression>
+                            <Expression name="moon_2_cup_55">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 55</Expression>
+                            <Expression name="moon_2_cup_56">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 56</Expression>
+                            <Expression name="moon_2_cup_57">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 57</Expression>
+                            <Expression name="moon_2_cup_58">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 58</Expression>
+                            <Expression name="moon_2_cup_59">((([REFERENCE.moon_angle] % 360 + 360) % 360 &lt;= 91.5 || ([REFERENCE.moon_angle] % 360 + 360) % 360 &gt;= 268.5) ? 0 : floor((([REFERENCE.moon_angle] % 360 + 360) % 360 - 90) / 3 + 0.5)) == 59</Expression>
                         </Expressions>
                         <Compare expression="moon_2_cup_00"><PartImage x="41" y="3" width="58" height="58"><Image resource="moon_cup_00" /></PartImage></Compare>
                         <Compare expression="moon_2_cup_01"><PartImage x="41" y="3" width="58" height="58"><Image resource="moon_cup_01" /></PartImage></Compare>
@@ -939,11 +905,42 @@
             <Variant mode="AMBIENT" target="alpha" value="0" duration="0" />
             <BoundingOval x="205" y="205" width="40" height="40" />
             <DefaultProviderPolicy primaryProvider="com.bobbfwed.emberphase.health/com.bobbfwed.emberphase.health.watch.SweepDataSource" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <!-- A tap publishes one UTC-day timestamp (value, 0..86,400,000) for a
+                 six-second timeline that returns to zero without polling. Each sweep
+                 value is exported here directly from the complication, UTC time and
+                 battery, never from another Reference (Samsung runtime 4.0.00.16
+                 crashes when a Reference derived from a Reference changes while the
+                 face is ambient). Idle, a missing companion, ambient (slot hidden)
+                 and 15 percent battery all give the defaults. -->
             <Complication type="RANGED_VALUE">
-                <Group name="sweep_trigger_export" x="205" y="205" width="40" height="40">
-                    <Transform target="angle" value="[COMPLICATION.RANGED_VALUE_MAX] == 86400000 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] == 0 ? [COMPLICATION.RANGED_VALUE_VALUE] : 0" />
-                    <Reference name="sweep_start" source="angle" defaultValue="0" />
-                </Group>
+                <!-- The sweep values exist only while a tap's timeline is live: this
+                     Condition reads only the hub's own fields and the battery, so
+                     the UTC_TIMESTAMP maths is built and evaluated only during a
+                     sweep. When it closes, readers get the defaults (progress 1,
+                     home 0, turn 0, settle 1), and each export also ends at
+                     exactly those values at progress 1, so a stale last value is
+                     the idle value. -->
+                <Condition>
+                    <Expressions><Expression name="sweep_requested">[COMPLICATION.RANGED_VALUE_MAX] == 86400000 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_VALUE] &gt; 0 &amp;&amp; [BATTERY_PERCENT] &gt; 15</Expression></Expressions>
+                    <Compare expression="sweep_requested">
+                        <Group name="sweep_progress_source" x="0" y="0" width="1" height="1">
+                            <Transform target="angle" value="([COMPLICATION.RANGED_VALUE_MAX] == 86400000 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_VALUE] &gt; 0 &amp;&amp; [BATTERY_PERCENT] &gt; 15) ? (clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) : 1" />
+                            <Reference name="sweep_progress" source="angle" defaultValue="1" />
+                        </Group>
+                        <Group name="sweep_home_source" x="0" y="0" width="1" height="1">
+                            <Transform target="angle" value="([COMPLICATION.RANGED_VALUE_MAX] == 86400000 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_VALUE] &gt; 0 &amp;&amp; [BATTERY_PERCENT] &gt; 15) ? (1 - ((clamp((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) / 0.24, 0, 1)) * (clamp((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) / 0.24, 0, 1)) * (3 - 2 * (clamp((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) / 0.24, 0, 1))))) : 0" />
+                            <Reference name="sweep_home" source="angle" defaultValue="0" />
+                        </Group>
+                        <Group name="sweep_turn_source" x="0" y="0" width="1" height="1">
+                            <Transform target="angle" value="([COMPLICATION.RANGED_VALUE_MAX] == 86400000 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_VALUE] &gt; 0 &amp;&amp; [BATTERY_PERCENT] &gt; 15) ? ((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) &lt; 1 ? ((clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.24) / 0.51, 0, 1)) * (clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.24) / 0.51, 0, 1)) * (3 - 2 * (clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.24) / 0.51, 0, 1)))) : 0) : 0" />
+                            <Reference name="sweep_turn" source="angle" defaultValue="0" />
+                        </Group>
+                        <Group name="sweep_settle_source" x="0" y="0" width="1" height="1">
+                            <Transform target="angle" value="([COMPLICATION.RANGED_VALUE_MAX] == 86400000 &amp;&amp; [COMPLICATION.RANGED_VALUE_MIN] == 0 &amp;&amp; [COMPLICATION.RANGED_VALUE_VALUE] &gt; 0 &amp;&amp; [BATTERY_PERCENT] &gt; 15) ? ((clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.75) / 0.25, 0, 1)) * (clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.75) / 0.25, 0, 1)) * (clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.75) / 0.25, 0, 1)) * ((clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.75) / 0.25, 0, 1)) * (6 * (clamp(((clamp((([UTC_TIMESTAMP] % 86400000 - ([COMPLICATION.RANGED_VALUE_VALUE] - 1) + 86400000) % 86400000) / 6000, 0, 1)) - 0.75) / 0.25, 0, 1)) - 15) + 10)) : 1" />
+                            <Reference name="sweep_settle" source="angle" defaultValue="1" />
+                        </Group>
+                    </Compare>
+                </Condition>
             </Complication>
         </ComplicationSlot>
         <!-- Fixed local provider. 1 while Android power saving is on, otherwise 0.
@@ -977,10 +974,6 @@
         </ComplicationSlot>
         <Group name="steps_track_render" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Group name="steps_fill_end_source" x="0" y="0" width="1" height="1" angle="214">
-                <Transform target="angle" value="(214 - (214 - ([REFERENCE.steps_goal_end] &lt; 214 ? [REFERENCE.steps_goal_end] : [REFERENCE.steps_range_end])) * [REFERENCE.sweep_home] - 68 * [REFERENCE.sweep_turn] * (1 - [REFERENCE.sweep_settle]) - (214 - ([REFERENCE.steps_goal_end] &lt; 214 ? [REFERENCE.steps_goal_end] : [REFERENCE.steps_range_end])) * [REFERENCE.sweep_settle])" />
-                <Reference name="steps_fill_end" source="angle" defaultValue="214" />
-            </Group>
             <PartText name="steps_target_display" x="312" y="320" width="43" height="18">
                 <Text align="CENTER" isAutoSize="TRUE"><Font family="sans-serif-condensed" size="13">
                     <Template>%s<Parameter expression="[REFERENCE.steps_goal_target] &gt; 0 ? numberFormat(&quot;#,##0&quot;, [REFERENCE.steps_goal_target]) : [REFERENCE.steps_range_target] &gt; 0 ? numberFormat(&quot;#,##0&quot;, [REFERENCE.steps_range_target]) : &quot;—&quot;" /></Template>
@@ -1016,10 +1009,6 @@
         </Group>
         <Group name="minutes_track_render" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Group name="minutes_fill_end_source" x="0" y="0" width="1" height="1" angle="214">
-                <Transform target="angle" value="(214 - (214 - ([REFERENCE.minutes_goal_end] &lt; 214 ? [REFERENCE.minutes_goal_end] : [REFERENCE.minutes_range_end])) * [REFERENCE.sweep_home] - 68 * [REFERENCE.sweep_turn] * (1 - [REFERENCE.sweep_settle]) - (214 - ([REFERENCE.minutes_goal_end] &lt; 214 ? [REFERENCE.minutes_goal_end] : [REFERENCE.minutes_range_end])) * [REFERENCE.sweep_settle])" />
-                <Reference name="minutes_fill_end" source="angle" defaultValue="214" />
-            </Group>
             <PartText name="minutes_target_display" x="325" y="333" width="43" height="18">
                 <Text align="CENTER" isAutoSize="TRUE"><Font family="sans-serif-condensed" size="13">
                     <Template>%s<Parameter expression="[REFERENCE.minutes_goal_target] &gt; 0 ? numberFormat(&quot;#,##0&quot;, [REFERENCE.minutes_goal_target]) : &quot;—&quot;" /></Template>
@@ -1055,10 +1044,6 @@
         </Group>
         <Group name="calories_track_render" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Group name="calories_fill_end_source" x="0" y="0" width="1" height="1" angle="214">
-                <Transform target="angle" value="(214 - (214 - ([REFERENCE.calories_goal_end] &lt; 214 ? [REFERENCE.calories_goal_end] : [REFERENCE.calories_range_end])) * [REFERENCE.sweep_home] - 68 * [REFERENCE.sweep_turn] * (1 - [REFERENCE.sweep_settle]) - (214 - ([REFERENCE.calories_goal_end] &lt; 214 ? [REFERENCE.calories_goal_end] : [REFERENCE.calories_range_end])) * [REFERENCE.sweep_settle])" />
-                <Reference name="calories_fill_end" source="angle" defaultValue="214" />
-            </Group>
             <PartText name="calories_target_display" x="337" y="345" width="43" height="18">
                 <Text align="CENTER" isAutoSize="TRUE"><Font family="sans-serif-condensed" size="13">
                     <Template>%s<Parameter expression="[REFERENCE.calories_goal_target] &gt; 0 ? numberFormat(&quot;#,##0&quot;, [REFERENCE.calories_goal_target]) : &quot;—&quot;" /></Template>
@@ -1094,7 +1079,9 @@
         </Group>
         <!-- Low-light selection. The editor option exports a flag from its own
              branch; branches that are not selected keep their defaults (0). Auto
-             follows slot 70. These zero-size sources never hide in interactive mode. -->
+             follows slot 70. Low light is "forced, or auto and the signal is 1";
+             each reader evaluates that itself, because a Reference derived from
+             other References crashes Samsung's runtime when it changes in ambient. -->
         <Group name="light_mode_source" x="0" y="0" width="1" height="1">
             <ListConfiguration id="light_mode">
                 <ListOption id="0">
@@ -1114,14 +1101,10 @@
                 </ListOption>
             </ListConfiguration>
         </Group>
-        <Group name="low_light_source" x="0" y="0" width="1" height="1">
-            <Transform target="angle" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 1 : 0" />
-            <Reference name="low_light" source="angle" defaultValue="0" />
-        </Group>
         <!-- Drawn over the complete normal dial and under the hands. -->
         <Group name="lowlight_dial" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 255 : 0" />
+            <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 255 : 0" />
             <PartImage x="0" y="0" width="450" height="450">
                 <Image resource="lowlight_dial" />
             </PartImage>
@@ -1131,7 +1114,7 @@
              activity track's leading-end tube (rotated by its fill's end angle). -->
         <Group name="lowlight_glow" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 255 : 0" />
+            <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 255 : 0" />
             <PartImage name="lowlight_battery_slider" x="349" y="264" width="41" height="33">
                 <Transform target="y" value="264 - 99 * ((clamp([BATTERY_PERCENT], 0, 100) / 100) * [REFERENCE.sweep_home] + [REFERENCE.sweep_turn] * (1 - [REFERENCE.sweep_settle]) + (clamp([BATTERY_PERCENT], 0, 100) / 100) * [REFERENCE.sweep_settle])" />
                 <Image resource="lowlight_battery_slider" />
@@ -1140,7 +1123,7 @@
                 <Expressions><Expression name="steps_lowlight_edge_visible">[REFERENCE.steps_goal_target] &gt; 0 || [REFERENCE.steps_range_valid] &gt; 0 || [REFERENCE.sweep_progress] &lt; 1</Expression></Expressions>
                 <Compare expression="steps_lowlight_edge_visible">
                     <Group name="steps_lowlight_edge" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
-                        <Transform target="angle" value="[REFERENCE.steps_fill_end] - 180" />
+                        <Transform target="angle" value="(214 - (214 - ([REFERENCE.steps_goal_end] &lt; 214 ? [REFERENCE.steps_goal_end] : [REFERENCE.steps_range_end])) * [REFERENCE.sweep_home] - 68 * [REFERENCE.sweep_turn] * (1 - [REFERENCE.sweep_settle]) - (214 - ([REFERENCE.steps_goal_end] &lt; 214 ? [REFERENCE.steps_goal_end] : [REFERENCE.steps_range_end])) * [REFERENCE.sweep_settle]) - 180" />
                         <PartImage x="212" y="357" width="26" height="36">
                             <Image resource="lowlight_track_edge" />
                         </PartImage>
@@ -1151,7 +1134,7 @@
                 <Expressions><Expression name="minutes_lowlight_edge_visible">[REFERENCE.minutes_goal_target] &gt; 0 || [REFERENCE.minutes_range_valid] &gt; 0 || [REFERENCE.sweep_progress] &lt; 1</Expression></Expressions>
                 <Compare expression="minutes_lowlight_edge_visible">
                     <Group name="minutes_lowlight_edge" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
-                        <Transform target="angle" value="[REFERENCE.minutes_fill_end] - 180" />
+                        <Transform target="angle" value="(214 - (214 - ([REFERENCE.minutes_goal_end] &lt; 214 ? [REFERENCE.minutes_goal_end] : [REFERENCE.minutes_range_end])) * [REFERENCE.sweep_home] - 68 * [REFERENCE.sweep_turn] * (1 - [REFERENCE.sweep_settle]) - (214 - ([REFERENCE.minutes_goal_end] &lt; 214 ? [REFERENCE.minutes_goal_end] : [REFERENCE.minutes_range_end])) * [REFERENCE.sweep_settle]) - 180" />
                         <PartImage x="212" y="375" width="26" height="36">
                             <Image resource="lowlight_track_edge" />
                         </PartImage>
@@ -1162,7 +1145,7 @@
                 <Expressions><Expression name="calories_lowlight_edge_visible">[REFERENCE.calories_goal_target] &gt; 0 || [REFERENCE.calories_range_valid] &gt; 0 || [REFERENCE.sweep_progress] &lt; 1</Expression></Expressions>
                 <Compare expression="calories_lowlight_edge_visible">
                     <Group name="calories_lowlight_edge" x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
-                        <Transform target="angle" value="[REFERENCE.calories_fill_end] - 180" />
+                        <Transform target="angle" value="(214 - (214 - ([REFERENCE.calories_goal_end] &lt; 214 ? [REFERENCE.calories_goal_end] : [REFERENCE.calories_range_end])) * [REFERENCE.sweep_home] - 68 * [REFERENCE.sweep_turn] * (1 - [REFERENCE.sweep_settle]) - (214 - ([REFERENCE.calories_goal_end] &lt; 214 ? [REFERENCE.calories_goal_end] : [REFERENCE.calories_range_end])) * [REFERENCE.sweep_settle]) - 180" />
                         <PartImage x="212" y="393" width="26" height="36">
                             <Image resource="lowlight_track_edge" />
                         </PartImage>
@@ -1224,7 +1207,7 @@
              Exactly one hand set shows: normal, low-light, sweep copies, or ambient. -->
         <Group name="normal_hands" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Transform target="alpha" value="([REFERENCE.sweep_progress] &lt; 1 || [REFERENCE.low_light] == 1) ? 0 : 255" />
+            <Transform target="alpha" value="([REFERENCE.sweep_progress] &lt; 1 || ([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1))) ? 0 : 255" />
         <AnalogClock x="0" y="0" width="450" height="450">
             <HourHand resource="hour_hand" x="214" y="93" width="22" height="150" pivotX="0.5" pivotY="0.88" />
             <MinuteHand resource="minute_hand" x="217" y="45" width="16" height="198" pivotX="0.5" pivotY="0.9090909" />
@@ -1233,7 +1216,7 @@
         <!-- Low-light hands carry wider glow margins; both pivots stay at (225, 225). -->
         <Group name="lowlight_hands" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Transform target="alpha" value="([REFERENCE.sweep_progress] &lt; 1 || [REFERENCE.low_light] != 1) ? 0 : 255" />
+            <Transform target="alpha" value="([REFERENCE.sweep_progress] &gt;= 1 &amp;&amp; ([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1))) ? 255 : 0" />
         <AnalogClock x="0" y="0" width="450" height="450">
             <HourHand resource="lowlight_hour_hand" x="203" y="82" width="44" height="172" pivotX="0.5" pivotY="0.8313953" />
             <MinuteHand resource="lowlight_minute_hand" x="206" y="34" width="38" height="220" pivotX="0.5" pivotY="0.8681818" />
@@ -1242,7 +1225,7 @@
         <!-- In low light the seconds hand dims to 25 percent of its normal alpha. -->
         <Group name="optional_ticking_seconds" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 64 : 255" />
+            <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 64 : 255" />
             <BooleanConfiguration id="mechanical_seconds">
                 <BooleanOption id="TRUE">
                     <Group name="seconds_visibility" x="0" y="0" width="450" height="450">
@@ -1287,7 +1270,7 @@
                 <Expressions><Expression name="sweep_hands_visible">[REFERENCE.sweep_progress] &lt; 1 &amp;&amp; [BATTERY_PERCENT] &gt; 15</Expression></Expressions>
                 <Compare expression="sweep_hands_visible">
                     <Group name="sweep_normal_hands" x="0" y="0" width="450" height="450">
-                        <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 0 : 255" />
+                        <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 0 : 255" />
                     <PartImage name="sweep_hour_hand" x="214" y="93" width="22" height="150" pivotX="0.5" pivotY="0.88">
                         <Transform target="angle" value="([HOUR_0_11_MINUTE] * 30) * [REFERENCE.sweep_home] + 360 * [REFERENCE.sweep_turn] + ([HOUR_0_11_MINUTE] * 30) * [REFERENCE.sweep_settle]" />
                         <Image resource="hour_hand" />
@@ -1298,7 +1281,7 @@
                     </PartImage>
                     </Group>
                     <Group name="sweep_lowlight_hands" x="0" y="0" width="450" height="450">
-                        <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 255 : 0" />
+                        <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 255 : 0" />
                     <PartImage name="sweep_lowlight_hour_hand" x="203" y="82" width="44" height="172" pivotX="0.5" pivotY="0.8313953">
                         <Transform target="angle" value="([HOUR_0_11_MINUTE] * 30) * [REFERENCE.sweep_home] + 360 * [REFERENCE.sweep_turn] + ([HOUR_0_11_MINUTE] * 30) * [REFERENCE.sweep_settle]" />
                         <Image resource="lowlight_hour_hand" />
@@ -1309,7 +1292,7 @@
                     </PartImage>
                     </Group>
                     <Group name="optional_sweep_seconds" x="0" y="0" width="450" height="450">
-                        <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 64 : 255" />
+                        <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 64 : 255" />
                     <BooleanConfiguration id="mechanical_seconds"><BooleanOption id="TRUE">
                     <PartImage name="sweep_second_hand" x="222" y="23" width="6" height="230" pivotX="0.5" pivotY="0.8782609">
                         <Transform target="angle" value="([SECOND] * 6) * [REFERENCE.sweep_home] + 720 * [REFERENCE.sweep_turn] + ([SECOND] * 6) * [REFERENCE.sweep_settle]" />
@@ -1323,11 +1306,11 @@
         <Group name="center_caps" x="0" y="0" width="450" height="450">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <PartImage name="normal_center_cap" x="211" y="211" width="28" height="28">
-                <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 0 : 255" />
+                <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 0 : 255" />
                 <Image resource="center_cap" />
             </PartImage>
             <PartImage name="lowlight_center_cap" x="211" y="211" width="28" height="28">
-                <Transform target="alpha" value="[REFERENCE.low_light] == 1 ? 255 : 0" />
+                <Transform target="alpha" value="([REFERENCE.light_mode_forced] == 1 || ([REFERENCE.light_mode_auto] == 1 &amp;&amp; [REFERENCE.low_light_signal] == 1)) ? 255 : 0" />
                 <Image resource="lowlight_center_cap" />
             </PartImage>
         </Group>
